@@ -177,7 +177,22 @@ JobBoard-Placement-Portal/
 │   ├── templates/index.html   # SPA entry template
 │   └── static/                # Vue.js components, client routing, and styles
 ├── tests/                     # 116-test Pytest suite
+├── bench/                     # Reproducible Locust load-test scripts and RESULTS.md
 ├── Dockerfile                 # Production container image (Gunicorn)
 ├── docker-compose.yml         # Multi-service local stack (web, Redis, MailHog, Celery)
 └── requirements.txt           # Python dependencies
 ```
+
+---
+
+## Local Benchmark Results
+
+Measured locally on WSL2 Ubuntu 26.04 LTS (Python 3.11.18, Gunicorn 21.2.0 with 4 `sync` workers, Intel i5-8250U, 16 GB host RAM) against an isolated SQLite database seeded with **10,000 students, 50 companies, 500 approved drives, and 29,907 applications** (`SEED = 42`). See [`bench/RESULTS.md`](bench/RESULTS.md) for commands and raw logs.
+
+| Concurrency (60s each) | `GET /student/drives/eligible` Req/s | p50 (ms) | p95 (ms) | Error Rate |
+|---:|---:|---:|---:|---:|
+| 10 users | 0.66 (`0.83` agg) | 13,000 | 20,000 | 0.00% |
+| 50 users | 0.29 (`1.26` agg) | 25,000 | 39,000 | 0.00% |
+| 100 users | 0.00 (saturated) | — | — | 0 completed in 60s |
+
+- **Primary bottleneck:** `GET /student/drives/eligible` is uncached and runs `FastEmbed` (`all-MiniLM-L6-v2`) inference over the student's PDF resume and all eligible drives on every request (`2.11s` of `2.13s` single-request latency = `98.9%` for 287 eligible drives).
